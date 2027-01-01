@@ -77,16 +77,25 @@ namespace Gokoukotori.PoseTune.Editor
                     return;
                 }
 
-                var expectedNetworkSynced = !parameter.LocalOnly &&
-                                            parameter.SyncType != PoseTuneParameterSyncType.NotSynced;
+                var actual = matches[0];
                 if (matches.Count != 1 ||
-                    matches[0].valueType != PoseTuneParameterTypeMapper.ToVrcValueType(parameter.ValueType) ||
-                    matches[0].saved != parameter.Saved ||
-                    matches[0].networkSynced != expectedNetworkSynced)
+                    actual.valueType != PoseTuneParameterTypeMapper.ToVrcValueType(parameter.ValueType) ||
+                    actual.saved != parameter.Saved ||
+                    actual.networkSynced != parameter.NetworkSynced)
                 {
                     report.Error(
                         PoseTuneDiagnostics.BuildExpressionParameterMetadataMismatch.Code,
-                        $"最終 Expression Parameter の型または属性が一致しません: {parameter.Name} (期待: {parameter.ValueType}, saved={parameter.Saved}, synced={expectedNetworkSynced})",
+                        $"最終 Expression Parameter の型または属性が一致しません: {parameter.Name} (期待: {parameter.ValueType}, saved={parameter.Saved}, synced={parameter.NetworkSynced})",
+                        graph.RootComponent);
+                }
+                else if (parameter.UnsignedBitWidth.HasValue &&
+                         (actual.GetBitWidthByType() != parameter.BitWidth ||
+                          actual.GetRepresentationByType() != VRCExpressionParameters.Parameter.ValueRepresentation.Unsigned))
+                {
+                    report.Error(
+                        PoseTuneDiagnostics.BuildExpressionParameterMetadataMismatch.Code,
+                        $"最終 Expression Parameter {parameter.Name} は Unsigned {parameter.BitWidth} bit の想定ですが、" +
+                        $"{actual.GetRepresentationByType()} {actual.GetBitWidthByType()} bit です。",
                         graph.RootComponent);
                 }
             }

@@ -21,7 +21,7 @@ namespace Gokoukotori.PoseTune.Editor
             PoseTuneGroupValidator.ValidateParameterConflicts(graph, report);
             PoseSelectionValidator.Validate(context, report);
             PoseTuneMenuValidator.Validate(context, report);
-            PoseTuneGroupValidator.ValidateSyncedGroupIntCount(context, report);
+            PoseTuneGroupValidator.ValidateSelectionBudget(context, report);
 
             var clipAnalysis = new PoseTuneClipValidator.AnalysisCache();
             foreach (var pose in graph.Poses)

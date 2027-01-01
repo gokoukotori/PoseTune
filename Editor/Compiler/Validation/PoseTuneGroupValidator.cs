@@ -6,7 +6,7 @@ namespace Gokoukotori.PoseTune.Editor.Compiler.Validation
 {
     internal static class PoseTuneGroupValidator
     {
-        private const int MaxSyncedGroupIntCount = 16;
+        private const int SelectionBitWarningThreshold = 128;
 
         public static void ValidateGroups(PoseGraph graph, ValidationReport report)
         {
@@ -60,16 +60,17 @@ namespace Gokoukotori.PoseTune.Editor.Compiler.Validation
             }
         }
 
-        public static void ValidateSyncedGroupIntCount(
+        public static void ValidateSelectionBudget(
             PoseTuneValidationContext context,
             ValidationReport report)
         {
             var graph = context.Graph;
-            var syncedGroupInts = context.Parameters.PoseSelection.Channels.Count(channel => channel.Synced);
-            if (syncedGroupInts > MaxSyncedGroupIntCount)
+            var selectionBits = context.Parameters.PoseSelection.Channels
+                .Sum(channel => context.Parameters.Find(channel.ParameterName).SyncedCost);
+            if (selectionBits > SelectionBitWarningThreshold)
             {
                 report.Warning(PoseTuneDiagnostics.GroupSyncedParameterBudgetExceeded.Code,
-                    $"PoseTune に同期される物理選択 Int パラメータが {syncedGroupInts} 個あります。共有対象を増やすか、一部のグループをローカル専用にすることを検討してください。",
+                    $"ポーズ選択に {selectionBits} bit を使用しています。共有対象を増やすか、一部のグループをローカル専用にすることを検討してください。",
                     graph.RootComponent);
             }
         }

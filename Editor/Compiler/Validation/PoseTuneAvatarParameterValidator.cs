@@ -120,7 +120,7 @@ namespace Gokoukotori.PoseTune.Editor.Compiler.Validation
             if (budget.TotalSyncedCost > MaxExpressionParameterCost)
             {
                 report.Error(PoseTuneDiagnostics.ParameterSyncedBudgetExceeded.Code,
-                    $"PoseTune が追加する同期パラメータコストは {budget.AdditionalSyncedCost}、既存 Expression Parameter のコストは {budget.ExistingSyncedCost} で、マージ後の合計は {budget.TotalSyncedCost}/{MaxExpressionParameterCost} です。",
+                    $"同期容量が上限を超えています。既存 {budget.ExistingSyncedCost} bit、PoseTune 適用後 {budget.TotalSyncedCost}/{MaxExpressionParameterCost} bit。",
                     graph.RootComponent);
             }
 
@@ -151,7 +151,8 @@ namespace Gokoukotori.PoseTune.Editor.Compiler.Validation
                 yield return new ExistingExpressionParameterSnapshot(
                     parameter.name ?? "",
                     PoseTuneParameterTypeMapper.FromVrcValueType(parameter.valueType),
-                    parameter.networkSynced);
+                    parameter.networkSynced,
+                    parameter.GetBitWidthByType());
             }
         }
 

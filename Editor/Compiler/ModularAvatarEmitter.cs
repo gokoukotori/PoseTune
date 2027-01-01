@@ -65,6 +65,10 @@ namespace Gokoukotori.PoseTune.Editor
                     internalParameter = parameter.AnimatorOnly,
                     isPrefix = false,
                     syncType = ToMaSyncType(parameter.SyncType),
+                    bitWidth = parameter.UnsignedBitWidth ?? 0,
+                    representation = parameter.UnsignedBitWidth.HasValue
+                        ? ParameterRepresentation.Unsigned
+                        : ParameterRepresentation.Default,
                     localOnly = parameter.LocalOnly,
                     saved = parameter.Saved,
                     defaultValue = parameter.DefaultValue,

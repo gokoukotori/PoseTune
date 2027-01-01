@@ -23,9 +23,22 @@ namespace Gokoukotori.PoseTune.Editor
             return Add(name, PoseTuneParameterSyncType.Bool, PoseTuneParameterValueType.Bool, recordDuplicate: true);
         }
 
-        public ParameterPlanEntryBuilder AddInt(string name)
+        public ParameterPlanEntryBuilder AddInt(string name, int maxValue)
         {
-            return Add(name, PoseTuneParameterSyncType.Int, PoseTuneParameterValueType.Int, recordDuplicate: true);
+            return Add(name, PoseTuneParameterSyncType.Int, PoseTuneParameterValueType.Int, recordDuplicate: true)
+                .Unsigned(RequiredIntBits(maxValue));
+        }
+
+        internal static int RequiredIntBits(int maxValue)
+        {
+            // Zero is Off. The menu validator reports values outside the SDK's 0..255 range.
+            var bits = 2;
+            while (bits < 8 && maxValue >= (1 << bits))
+            {
+                bits++;
+            }
+
+            return bits;
         }
 
         public ParameterPlanEntryBuilder AddFloat(string name)
@@ -119,6 +132,11 @@ namespace Gokoukotori.PoseTune.Editor
         public ParameterPlanEntryBuilder DefaultValue(float value)
         {
             return Set(target => target.DefaultValue = value);
+        }
+
+        public ParameterPlanEntryBuilder Unsigned(int bits)
+        {
+            return Set(target => target.UnsignedBitWidth = bits);
         }
 
         private ParameterPlanEntryBuilder Set(Action<ParameterDefinition> apply)

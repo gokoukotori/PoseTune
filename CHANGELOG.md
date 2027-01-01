@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.4] - 2027-01-01
+
+### Changed
+
+- 選択値を維持したまま、モードとポーズ選択の Int に必要なビット数をビルド時に自動設定。高さ調整は Unsigned 8 bit に変更
+- Assistant の「メニュー」に同期容量と削減量を表示し、既存 Expression Parameters のビット幅も容量検証に反映
+- 必要バージョンを VRChat SDK Avatars 3.10.6 以上、Modular Avatar 1.19.0 以上に更新
+
 ## [0.4.3] - 2026-11-21
 
 ### Fixed

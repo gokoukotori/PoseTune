@@ -16,13 +16,16 @@ namespace Gokoukotori.PoseTune.Editor.Compiler.Validation
             }
 
             var plan = context.Parameters.PoseSelection;
-            var sharedGroups = plan.GroupBindings.Count(binding => binding.Shared);
-            var sharedChannels = plan.Channels.Count(channel => channel.Shared);
+            var sharedGroups = plan.GroupBindings.Where(binding => binding.Shared).ToList();
+            var sharedChannels = plan.Channels.Where(channel => channel.Shared).ToList();
+            var directBits = sharedGroups.Sum(binding => ParameterPlanBuilder.RequiredIntBits(
+                binding.Poses.Max(pose => pose.Pose.SelectionValue(graph.RootComponent))));
+            var sharedBits = sharedChannels.Sum(channel => context.Parameters.Find(channel.ParameterName).SyncedCost);
             var dedicatedGroups = plan.GroupBindings.Count(binding => !binding.Shared);
             report.Information(
                 PoseTuneDiagnostics.SharedPoseSelectionSummary.Code,
-                $"共有 Pose ID: 対象 {sharedGroups} groups、共有バンク {sharedChannels}、専用フォールバック {dedicatedGroups} groups、" +
-                $"選択用の物理 Int {plan.Channels.Count}、共有対象の同期コスト {sharedGroups * 8}→{sharedChannels * 8} bits。",
+                $"共有 Pose ID: 対象 {sharedGroups.Count} groups、共有バンク {sharedChannels.Count}、専用フォールバック {dedicatedGroups} groups、" +
+                $"選択用の物理 Int {plan.Channels.Count}、共有対象の同期容量は直接同期 {directBits} bit、共有時 {sharedBits} bit。",
                 graph.RootComponent);
 
             ReportFallbacks(plan, graph, report);

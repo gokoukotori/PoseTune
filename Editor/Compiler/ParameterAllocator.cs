@@ -13,7 +13,7 @@ namespace Gokoukotori.PoseTune.Editor
             var buildableGroups = PoseGraphBuildFilter.BuildableGroups(graph).ToList();
             var poseSelection = PoseSelectionPlanner.Build(graph);
             builder.Build().PoseSelection = poseSelection;
-            builder.AddInt(graph.RootComponent.Parameter(PoseTuneNames.Mode))
+            builder.AddInt(graph.RootComponent.Parameter(PoseTuneNames.Mode), PoseTuneModeValues.Manual)
                 .Saved()
                 .DefaultValue((float)graph.RootComponent.defaultMode);
             if (graph.HasPoseOptions)
@@ -66,7 +66,7 @@ namespace Gokoukotori.PoseTune.Editor
 
             foreach (var channel in poseSelection.Channels)
             {
-                builder.AddInt(channel.ParameterName)
+                builder.AddInt(channel.ParameterName, channel.Poses.Max(binding => binding.Value))
                     .Saved(channel.Saved)
                     .LocalOnly(!channel.Synced)
                     .DefaultValue(channel.DefaultValue);
@@ -97,7 +97,7 @@ namespace Gokoukotori.PoseTune.Editor
 
             // Parameters PoseTune generates and syncs come first, so a pose motion that reads the same name
             // reuses them regardless of pose order instead of turning them into unsynced parameters.
-            if (PoseTuneCompilerRules.AppliesHeightOffset(graph))
+            if (NeedsGeneratedHeightParameter(graph))
             {
                 ConfigureHeight(
                     builder.AddFloat(PoseTuneNames.HeightParameter(graph.RootComponent, graph.HeightAdjust)),
@@ -106,7 +106,11 @@ namespace Gokoukotori.PoseTune.Editor
 
             foreach (var pose in graph.Poses)
             {
-                AddGeneratedMotionTimeParameter(builder, graph, pose);
+                if (pose.MotionTime?.mode == MotionTimeMode.UseCustomFloatParameter &&
+                    !string.IsNullOrWhiteSpace(pose.MotionTime.parameterName))
+                {
+                    builder.AddFloatIfMissing(pose.MotionTime.parameterName).Saved();
+                }
             }
 
             // Names only a pose's own motion reads belong to the avatar; keep them out of MA auto-rename.
@@ -150,7 +154,8 @@ namespace Gokoukotori.PoseTune.Editor
 
         private static void ConfigureHeight(ParameterPlanEntryBuilder entry, PoseGraph graph)
         {
-            entry.Saved(graph.HeightAdjust.saved)
+            entry.Unsigned(8)
+                .Saved(graph.HeightAdjust.saved)
                 .LocalOnly(!graph.HeightAdjust.synced)
                 .DefaultValue(0.5f);
         }
@@ -161,37 +166,6 @@ namespace Gokoukotori.PoseTune.Editor
                 .LocalOnly()
                 .AnimatorOnly()
                 .SharedWithAvatar();
-        }
-
-        private static void AddGeneratedMotionTimeParameter(
-            ParameterPlanBuilder builder,
-            PoseGraph graph,
-            PoseDefinition pose)
-        {
-            if (pose.MotionTime == null)
-            {
-                return;
-            }
-
-            switch (pose.MotionTime.mode)
-            {
-                case MotionTimeMode.UseCustomFloatParameter:
-                    if (!string.IsNullOrWhiteSpace(pose.MotionTime.parameterName))
-                    {
-                        builder.AddFloatIfMissing(pose.MotionTime.parameterName)
-                            .Saved();
-                    }
-
-                    break;
-                case MotionTimeMode.UseGeneratedHeightParameter:
-                    if (graph.RootComponent.enableHeightAdjust && PoseTuneAuthoringInclusion.Includes(graph.HeightAdjust))
-                    {
-                        var name = PoseTuneNames.HeightParameter(graph.RootComponent, graph.HeightAdjust);
-                        ConfigureHeight(builder.AddFloatIfMissing(name), graph);
-                    }
-
-                    break;
-            }
         }
 
         private static bool NeedsManualCommitGuard(

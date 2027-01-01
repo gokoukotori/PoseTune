@@ -20,9 +20,9 @@ PoseTune は、VRChat アバター向けの非破壊ポーズ authoring / compil
 | 項目 | 要件 |
 | --- | --- |
 | Unity | 2022.3 以上 |
-| VRChat SDK Avatars | `com.vrchat.avatars >= 3.10.3` |
+| VRChat SDK Avatars | `com.vrchat.avatars >= 3.10.6` |
 | NDMF | `nadena.dev.ndmf >= 1.13.1` |
-| Modular Avatar | `nadena.dev.modular-avatar >= 1.17.1` |
+| Modular Avatar | `nadena.dev.modular-avatar >= 1.19.0` |
 | Avatar | `VRCAvatarDescriptor` と Animator を持つ Humanoid Avatar |
 
 PoseTune は VRChat の PC / Android 両方を対象にしています。最終挙動は VRChat SDK、Animator、Expression Parameters、Quest 制約、FBT / tracking 状態に依存するため、重要な構成はアップロード前後に実機で確認してください。
@@ -94,9 +94,15 @@ Expression Menu の install 位置、表示名、自動ページ分割、group s
 
 PoseTuneはiconを自動生成しません。`PoseClip.customIcon`または`PoseGroup.icon`へTextureを指定すると、Expression Menuへそのまま出力します。Group iconが未指定の場合は初期Pose、次に先頭Poseの手動iconを使用します。以前に生成されたPNGも、`customIcon`から参照されている限り通常の手動iconとして維持されます。
 
+### 同期サイズ
+
+PoseTune はビルド時に `Mode` を Unsigned 2 bit、ポーズ選択用の各 Int を割り当て済みの最大値が収まる Unsigned 2～8 bit に設定します。オフは 0 のままで、既存の選択値は変更しません。例えば最大値が 15 なら 4 bit、16 なら 5 bit です。高さ調整は Unsigned 8 bit（0～1、中央 0.5）で、同期をオフにすると同期容量を使いません。
+
+Assistant の「メニュー」で各項目の同期容量と、Int・Float を一律 8 bit とした場合からの削減量を確認できます。
+
 ### 排他グループの共有 Pose ID
 
-`PoseTuneRoot.poseSelectionSyncMode`を`SharedExclusivePoseId`にすると、同期される手動操作可能なexclusiveグループをSaved属性ごとの共有`Int`へまとめます。既定namespaceでは最初のSavedバンクが`PT/PoseId`、非Savedバンクが`PT/PoseIdTransient`です。各バンクは`0=Off`、`1..255=Pose`を使用します。同じSaved属性の共有対象が255 posesを超える場合は、PoseGroupを分割せず`PT/PoseId2`、`PT/PoseId3`または`PT/PoseIdTransient2`、`PT/PoseIdTransient3`のような追加バンクへ順番に割り当てます。各追加バンクの同期コストは8 bitsです。
+`PoseTuneRoot.poseSelectionSyncMode`を`SharedExclusivePoseId`にすると、同期される手動操作可能なexclusiveグループをSaved属性ごとの共有`Int`へまとめます。既定namespaceでは最初のSavedバンクが`PT/PoseId`、非Savedバンクが`PT/PoseIdTransient`です。各バンクは`0=Off`、`1..255=Pose`を使用します。同じSaved属性の共有対象が255 posesを超える場合は、PoseGroupを分割せず`PT/PoseId2`、`PT/PoseId3`または`PT/PoseIdTransient2`、`PT/PoseIdTransient3`のような追加バンクへ順番に割り当てます。各バンクの同期容量は、そのバンクで使う最大 ID に応じて 2～8 bit になります。
 
 non-exclusive、`synced=false`、明示`parameterName`、Autoの`SelectedPosePerGroup`は既存動作を保つため専用`Int`へフォールバックします。「オフ」は所属する物理バンク全体を`0`にし、異なるバンクのPoseを選択すると他の排他バンクを`0`へ戻します。IDとバンクは`menuOrder`と構造IDからビルドごとに自動割り当てされるため、Hierarchyや順序を変更すると、保存済み値が別のPoseを指す可能性があります。単一PoseGroupに256 poses以上ある構成と、共有対象全体の複数初期PoseはValidation errorになります。
 

@@ -16,6 +16,15 @@ namespace Gokoukotori.PoseTune.Editor
             SyncType = parameter.SyncType;
             LocalOnly = parameter.LocalOnly;
             Saved = parameter.Saved;
+            SyncedCost = parameter.SyncedCost;
+
+            var typeLabel = ValueType == PoseTuneParameterValueType.Float && parameter.IsUnsigned
+                ? "Unsigned Float"
+                : ValueType.ToString();
+            var syncLabel = SyncedCost > 0 ? "同期" : "同期なし";
+            AttributesLabel = $"{typeLabel} / {syncLabel} {SyncedCost} bit" +
+                              (LocalOnly ? " / ローカル" : "") +
+                              (Saved ? " / 保存" : "");
         }
 
         public string Name { get; }
@@ -24,28 +33,8 @@ namespace Gokoukotori.PoseTune.Editor
         public bool LocalOnly { get; }
         public bool Saved { get; }
 
-        public string AttributesLabel
-        {
-            get
-            {
-                var attributes = new List<string>
-                {
-                    ValueType.ToString(),
-                    SyncType == PoseTuneParameterSyncType.NotSynced ? "同期なし" : "同期"
-                };
-                if (LocalOnly)
-                {
-                    attributes.Add("ローカル");
-                }
-
-                if (Saved)
-                {
-                    attributes.Add("保存");
-                }
-
-                return string.Join(" / ", attributes);
-            }
-        }
+        public int SyncedCost { get; }
+        public string AttributesLabel { get; }
     }
 
     internal sealed class ParameterPlanPreviewModel
@@ -53,10 +42,17 @@ namespace Gokoukotori.PoseTune.Editor
         private ParameterPlanPreviewModel(IReadOnlyList<ParameterPlanPreviewRow> rows)
         {
             Rows = rows;
+            SyncedCount = rows.Count(row => row.SyncedCost > 0);
+            SyncedCost = rows.Sum(row => row.SyncedCost);
+            SavedBits = rows.Where(row => row.SyncedCost > 0 && row.ValueType != PoseTuneParameterValueType.Bool)
+                .Sum(row => 8 - row.SyncedCost);
         }
 
         public IReadOnlyList<ParameterPlanPreviewRow> Rows { get; }
         public int TotalCount => Rows.Count;
+        public int SyncedCount { get; }
+        public int SyncedCost { get; }
+        public int SavedBits { get; }
 
         public static ParameterPlanPreviewModel Create(ParameterPlan plan)
         {
@@ -163,7 +159,8 @@ namespace Gokoukotori.PoseTune.Editor
         {
             using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
             {
-                EditorGUILayout.LabelField($"Expression Parameters: {model.TotalCount}");
+                GUILayout.Label($"Expression Parameters  {model.TotalCount} 個（同期 {model.SyncedCount} 個）", EditorStyles.wordWrappedLabel);
+                GUILayout.Label($"PoseTune の同期容量  {model.SyncedCost} bit（従来比 {model.SavedBits} bit 削減）", EditorStyles.wordWrappedLabel);
             }
 
             if (model.TotalCount == 0)
@@ -182,8 +179,14 @@ namespace Gokoukotori.PoseTune.Editor
         {
             using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
             {
-                EditorGUILayout.LabelField(row.Name, GUILayout.MinWidth(180));
-                EditorGUILayout.LabelField(row.AttributesLabel, GUILayout.MinWidth(150));
+                if (EditorGUIUtility.currentViewWidth < 500f)
+                {
+                    GUILayout.Label($"{row.Name}\n{row.AttributesLabel}", EditorStyles.wordWrappedLabel);
+                    return;
+                }
+
+                GUILayout.Label(row.Name, EditorStyles.wordWrappedLabel, GUILayout.ExpandWidth(true));
+                GUILayout.Label(row.AttributesLabel, EditorStyles.wordWrappedLabel, GUILayout.Width(270));
             }
         }
     }

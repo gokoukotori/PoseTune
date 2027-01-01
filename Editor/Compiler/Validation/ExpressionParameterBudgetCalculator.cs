@@ -9,15 +9,16 @@ namespace Gokoukotori.PoseTune.Editor.Compiler.Validation
         public ExistingExpressionParameterSnapshot(
             string name,
             PoseTuneParameterValueType valueType,
-            bool networkSynced)
+            bool networkSynced,
+            int bitWidth = 8)
         {
             Name = name ?? "";
-            ValueType = valueType;
+            BitWidth = valueType == PoseTuneParameterValueType.Bool ? 1 : bitWidth;
             NetworkSynced = networkSynced;
         }
 
         public string Name { get; }
-        public PoseTuneParameterValueType ValueType { get; }
+        public int BitWidth { get; }
         public bool NetworkSynced { get; }
     }
 
@@ -51,10 +52,8 @@ namespace Gokoukotori.PoseTune.Editor.Compiler.Validation
         {
             var existing = (existingParameters ?? Enumerable.Empty<ExistingExpressionParameterSnapshot>())
                 .GroupBy(parameter => parameter.Name, StringComparer.Ordinal)
-                .Select(group => new ExistingExpressionParameterSnapshot(
-                    group.Key,
-                    group.First().ValueType,
-                    group.Any(parameter => parameter.NetworkSynced)))
+                .Select(group => group.OrderByDescending(parameter => parameter.NetworkSynced)
+                    .ThenByDescending(parameter => parameter.BitWidth).First())
                 .ToList();
             var generatedByName = (generatedParameters ?? Enumerable.Empty<ParameterDefinition>())
                 .Where(parameter => parameter != null && !parameter.AnimatorOnly && parameter.Name != null)
@@ -64,16 +63,14 @@ namespace Gokoukotori.PoseTune.Editor.Compiler.Validation
 
             var existingSyncedCost = existing
                 .Where(parameter => parameter.NetworkSynced)
-                .Sum(parameter => Cost(parameter.ValueType));
+                .Sum(parameter => parameter.BitWidth);
 
             var mergedExistingSyncedCost = existing.Sum(parameter =>
             {
-                var generatedMakesNetworkSynced =
-                    generatedByName.TryGetValue(parameter.Name, out var generated) &&
-                    generated.SyncType != PoseTuneParameterSyncType.NotSynced &&
-                    !generated.LocalOnly;
-                return parameter.NetworkSynced || generatedMakesNetworkSynced
-                    ? Cost(parameter.ValueType)
+                generatedByName.TryGetValue(parameter.Name, out var generated);
+                // MA merges the sync flag with OR and only overrides an explicitly configured width.
+                return parameter.NetworkSynced || generated?.NetworkSynced == true
+                    ? generated?.UnsignedBitWidth ?? parameter.BitWidth
                     : 0;
             });
 
@@ -81,20 +78,13 @@ namespace Gokoukotori.PoseTune.Editor.Compiler.Validation
                 .Where(parameter => parameter.SyncType != PoseTuneParameterSyncType.NotSynced &&
                                     !existingNames.Contains(parameter.Name))
                 .ToList();
-            var newSyncedCost = additionalParameters
-                .Where(parameter => !parameter.LocalOnly)
-                .Sum(parameter => Cost(parameter.ValueType));
+            var newSyncedCost = additionalParameters.Sum(parameter => parameter.SyncedCost);
 
             return new ExpressionParameterBudget(
                 existing.Count,
                 additionalParameters.Count,
                 existingSyncedCost,
                 mergedExistingSyncedCost - existingSyncedCost + newSyncedCost);
-        }
-
-        private static int Cost(PoseTuneParameterValueType valueType)
-        {
-            return valueType == PoseTuneParameterValueType.Bool ? 1 : 8;
         }
     }
 }
